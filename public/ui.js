@@ -12,7 +12,7 @@ function home(invite){
   stream?.close();stream=null;session=null;s=null;lastEffect='';history.replaceState(null,'',location.pathname);
   document.querySelector('dialog')?.remove();
   meta.textContent='3학년 과학 · 소리의 성질';
-  app.innerHTML='<section class="sheet home"><div><div class="counter"><span class="stamp">💌</span><b>소리마을에서 온 편지</b></div><h1>조용한 하루의<br>인생게임</h1><p>학교에서 집까지, 소음을 줄이는 선택을 해요. 행운 봉투에는 몇 점이 숨어 있을까요?</p></div><form class="entry" id="entry"><label for="roomcode">우리 반 입장 코드</label><input id="roomcode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="숫자 6자리" autocomplete="off"><button type="submit">학생으로 입장</button><p class="tiny">게임용 동물 별명을 뽑아 드려요.</p><button type="button" class="light" data-act="create">교사 · 새 방 만들기</button></form></section>';
+  app.innerHTML='<section class="sheet home"><div><div class="counter"><span class="stamp">💌</span><b>소리마을에서 온 편지</b></div><h1>조용한 하루의<br><span class="hl">인생게임</span></h1><p>학교에서 집까지, 소음을 줄이는 선택을 해요. 정답이 없는 생활 선택은 고르는 것마다 이야기가 달라져요!</p></div><form class="entry" id="entry"><label for="roomcode">우리 반 입장 코드</label><input id="roomcode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="숫자 6자리" autocomplete="off"><button type="submit">학생으로 입장</button><p class="tiny">게임용 동물 별명을 뽑아 드려요.</p><button type="button" class="light" data-act="create">교사 · 새 방 만들기</button></form></section>';
   if(/^\d{6}$/.test(invite))el('roomcode').value=invite;
 }
 function connect(id){
@@ -37,7 +37,7 @@ function modal(title,content,buttons=''){
 }
 function awards(){
   const people=s.awards;
-  return '<div class="eyebrow">하루의 마지막 편지</div><h2>🏆 소리마을 시상식</h2><div class="awards">'+[['total','🏆 종합 으뜸상'],['science','🔎 소리 탐정상'],['luck','💌 행운 우편상']].map(([key,label])=>{
+  return '<div class="eyebrow">하루의 마지막 편지</div><h2>🏆 소리마을 시상식</h2><div class="awards">'+[['total','🏆 종합 으뜸상'],['science','🔎 소리 탐정상'],['life','🌈 마을 이야기상']].map(([key,label])=>{
     const top=Math.max(0,...people.map(p=>p[key]));
     return '<div class="award"><strong>'+label+'</strong><p>'+(top?people.filter(p=>p[key]===top).map(p=>p.name).join(', ')+' · '+top+'점':'이번 회차 수상자 없음')+'</p></div>';
   }).join('')+'</div><p>오늘 집이나 학교에서 실천할 한 가지를 짝에게 말해 봐요.</p>';
@@ -50,20 +50,28 @@ function render(){
     out='<div class="counter"><span class="stamp">📮</span><b>등교 전 · 대기실</b></div><h2>'+(t?'우리 반 우체국이 열렸어요':s.name+' 님, 반가워요!')+'</h2>';
     if(t)out+='<div class="invite"><button class="qr" data-act="zoom" aria-label="학생 입장 QR 크게 보기"><img src="'+qrSource()+'" alt="학생 입장 QR 코드"></button><div><p>카메라로 찍고 <b>학생으로 입장</b>을 눌러요.</p><div class="code">'+session.room+'</div><p class="tiny">직접 입력할 때　'+(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'실행 창에 표시된 네트워크 주소':location.origin)+'</p></div></div>';
     else out+='<p class="note">선생님이 첫 편지를 열 때까지 기다려요.</p>';
-    out+='<p class="tiny">편지 '+s.total+'통 · 문제마다 점수가 달라요!</p><p class="tiny roster">입장 '+s.count+'명　'+(t?s.names.join(' · '):'')+'</p>';
+    out+='<p class="tiny">편지 '+s.total+'통 · 점수는 50점 단위로, 편지마다 달라요!</p><p class="tiny roster">입장 '+s.count+'명　'+(t?s.names.join(' · '):'')+'</p>';
     if(t)out+='<div class="actions">'+btn('첫 문제 공개','next',false,!s.count)+btn('방 삭제','close',true)+'</div>';
   }else if(p==='end'){
     out=awards()+'<div class="actions">'+(t?btn('전체 점수 보기','ranking',true)+btn('방과 기록 삭제','close'):btn('내 점수표 · '+s.score+'점','history'))+'</div>';
   }else{
     out='<progress aria-label="진행" value="'+s.round+'" max="'+s.total+'"></progress><div class="counter"><span class="stamp">'+q.icon+'</span><div><div class="eyebrow">'+s.round+' / '+s.total+'　'+q.scene+'</div><h2>'+q.title+'</h2></div></div>';
     if(p==='question'){
-      out+='<p>'+q.prompt+'</p><div class="choices">'+q.options.map((v,i)=>'<button class="choice '+(s.choice===i?'selected':'')+'" data-choice="'+i+'" '+(t||s.choice!==undefined?'disabled':'')+'><b>'+['①','②','③'][i]+'</b>'+v+(s.choice===i?'　✓':'')+'</button>').join('')+'</div>';
+      out+='<p>'+q.prompt+'</p><div class="choices">'+q.options.map((v,i)=>'<button class="choice '+(s.choice===i?'selected':'')+'" data-choice="'+i+'" style="--i:'+i+'" '+(t||s.choice!==undefined?'disabled':'')+'><b>'+['①','②','③'][i]+'</b>'+v+(s.choice===i?'　✓':'')+'</button>').join('')+'</div>';
       if(t)out+='<div class="resultrow"><strong>'+s.submitted+' / '+s.count+'명 선택</strong>'+btn('선택 마감 · 결과 공개','reveal')+'</div>';
       else out+='<div class="resultrow"><span class="tiny">'+(s.choice===undefined?'한 가지를 골라요.':'선택을 보냈어요. 결과 편지를 기다려요.')+'</span>'+btn('내 점수표','history',true)+'</div>';
     }else{
-      out+='<p class="score">'+(q.luck?'💌 행운 봉투 개봉':'🌱 '+q.options[q.answer])+'</p><p>'+q.why+'</p>';
-      if(t)out+=(q.luck?'':'<p class="score">이번 정답 점수 +'+q.roundPoints+'점</p>')+'<p class="tiny note">선택한 친구　'+s.distribution.map((n,i)=>['①','②','③'][i]+' '+n+'명').join('　')+'</p>';
-      else out+='<p class="note">'+(s.points===undefined?'이번에는 선택을 쉬었어요.':(s.points===0?'💧 다시 생각해 봐요':'🎉 '+(q.luck?'행운':'과학')+' +'+s.points+'점')+'　·　내 선택　'+q.options[s.choice])+'</p>';
+      if(q.pick){
+        const story=i=>'<div class="story'+(s.choice===i?' mine':'')+'" style="--i:'+i+'"><b>'+q.options[i]+'<span class="pts">+'+q.optionPoints[i]+'점</span></b><p>'+q.stories[i]+'</p>'+(t?'<span class="tiny">'+s.distribution[i]+'명 선택</span>':'')+'</div>';
+        out+='<p class="score">🎨 고른 것마다 이야기가 달라요</p>';
+        if(t)out+='<div class="stories">'+q.options.map((_,i)=>story(i)).join('')+'</div>';
+        else out+=s.choice===undefined?'<p class="note">이번에는 선택을 쉬었어요.</p>':'<div class="stories">'+story(s.choice)+'</div><p class="tiny">다른 선택을 한 친구에게는 어떤 일이 생겼는지 물어봐요.</p>';
+        out+='<p class="why">🔊 '+q.why+'</p>';
+      }else{
+        out+='<p class="score">🌱 '+q.options[q.answer]+'</p><p class="why">'+q.why+'</p>';
+        if(t)out+='<p class="score">이번 정답 점수 +'+q.roundPoints+'점</p><p class="tiny note">선택한 친구　'+s.distribution.map((n,i)=>['①','②','③'][i]+' '+n+'명').join('　')+'</p>';
+        else out+='<p class="note">'+(s.points===undefined?'이번에는 선택을 쉬었어요.':(s.points===0?'💧 다시 생각해 봐요':'🎉 과학 +'+s.points+'점')+'　·　내 선택　'+q.options[s.choice])+'</p>';
+      }
       out+='<p class="talk">💬 '+q.talk+'</p><div class="actions">'+(t?((s.round<s.total?btn('다음 편지 공개','next'):'')+btn('시상식 열기','end',s.round<s.total)):btn('내 점수표 · '+s.score+'점','history',true))+'</div>';
     }
   }
@@ -91,9 +99,9 @@ document.addEventListener('click',e=>{
   if(a==='zoom')return modal('우리 반 입장 · '+session.room,'<img class="bigqr" src="'+qrSource()+'" alt="학생 입장 QR 코드">');
   if(a==='dismiss')return b.closest('dialog').close();
   if(a==='history'){
-    return modal('나의 점수표 · '+s.score+'점','<p class="tiny">과학 '+s.history.filter(a=>!a.luck).reduce((n,a)=>n+a.points,0)+'점　행운 '+s.history.filter(a=>a.luck).reduce((n,a)=>n+a.points,0)+'점</p>'+(s.history.length?'<ol>'+s.history.map(a=>'<li><b>'+a.title+'　+'+a.points+'점</b><br>'+a.option+'</li>').join('')+'</ol>':'<p>첫 결과가 공개되면 여기에 기록돼요.</p>'));
+    return modal('나의 점수표 · '+s.score+'점','<p class="tiny">과학 '+s.history.filter(a=>!a.pick).reduce((n,a)=>n+a.points,0)+'점　생활 선택 '+s.history.filter(a=>a.pick).reduce((n,a)=>n+a.points,0)+'점</p>'+(s.history.length?'<ol>'+s.history.map(a=>'<li><b>'+a.title+'　+'+a.points+'점</b><br>'+a.option+'</li>').join('')+'</ol>':'<p>첫 결과가 공개되면 여기에 기록돼요.</p>'));
   }
-  if(a==='ranking')return modal('우리 반 점수표','<ol>'+s.awards.map(x=>'<li>'+x.name+'　'+x.total+'점 (과학 '+x.science+' · 행운 '+x.luck+')</li>').join('')+'</ol>');
+  if(a==='ranking')return modal('우리 반 점수표','<ol>'+s.awards.map(x=>'<li>'+x.name+'　'+x.total+'점 (과학 '+x.science+' · 생활 선택 '+x.life+')</li>').join('')+'</ol>');
   if(a==='close')return modal('이번 방을 삭제할까요?','<p>이 방의 별명, 선택, 점수가 모두 사라져요.</p><label>확인하려면 “초기화합니다”를 입력해요.<input id="confirm"></label>',btn('최종 삭제','delete',false,true));
   if(a==='delete'){if(el('confirm')?.value==='초기화합니다')run('close');return;}
   if(a==='end'&&s.round<s.total)return modal('지금 시상식을 열까요?','<p>여기까지 얻은 점수로 상을 받아요. 남은 편지는 열 수 없어요.</p>',btn('시상식 시작','finish'));

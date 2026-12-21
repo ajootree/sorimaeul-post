@@ -10,21 +10,22 @@ const token = () => randomBytes(24).toString('hex');
 const idleLimit = 2 * 60 * 60 * 1000;
 const colors = ['노란','초록','분홍','하늘','보라','하얀','주황','파란','은빛','금빛'];
 const animals = ['다람쥐','토끼','여우','고래','물개','수달','판다','나비','참새','펭귄'];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
 function fail(message, status=400){throw Object.assign(new Error(message),{status});}
 function state(r, key){
   const teacher = key===r.host;
   const me = r.players.get(key);
   const q = rounds[r.index];
   const shown = ['result','end'].includes(r.phase);
-  const current = q && {scene:q.scene,icon:q.icon,title:q.title,prompt:q.prompt,options:q.options,luck:!!q.luck,
-    ...(shown && {answer:q.answer,why:q.why,talk:q.talk,roundPoints:r.roundPoints})};
+  const current = q && {scene:q.scene,icon:q.icon,title:q.title,prompt:q.prompt,options:q.options,pick:!!q.pick,
+    ...(shown && {answer:q.answer,why:q.why,talk:q.talk,stories:q.stories,roundPoints:r.roundPoints,optionPoints:r.optionPoints})};
   const players = [...r.players.values()];
   const record = me?.log[r.index];
-  const history = me && Object.entries(me.log).filter(([i])=>shown || Number(i)<r.index).map(([i,a])=>({title:rounds[i].title,option:rounds[i].options[a.choice],points:a.points,luck:!!rounds[i].luck}));
+  const history = me && Object.entries(me.log).filter(([i])=>shown || Number(i)<r.index).map(([i,a])=>({title:rounds[i].title,option:rounds[i].options[a.choice],points:a.points,pick:!!rounds[i].pick,story:rounds[i].stories?.[a.choice]}));
   return {teacher,phase:r.phase,round:r.index+1,total:rounds.length,current,count:players.length,submitted:players.filter(p=>p.log[r.index]).length,
     ...(me && {name:me.name,choice:record?.choice,points:shown?record?.points:undefined,history,score:history.reduce((s,a)=>s+a.points,0)}),
     ...(teacher && {names:players.map(p=>p.name),distribution:q?.options.map((_,i)=>players.filter(p=>p.log[r.index]?.choice===i).length)}),
-    ...(r.phase==='end' && {awards:players.map(p=>({name:p.name,science:p.science,luck:p.luck,total:p.science+p.luck})).sort((a,b)=>b.total-a.total)})};
+    ...(r.phase==='end' && {awards:players.map(p=>({name:p.name,science:p.science,life:p.life,total:p.science+p.life})).sort((a,b)=>b.total-a.total)})};
 }
 function broadcast(r, participant){
   for(const [res,key] of r.streams){
@@ -86,7 +87,7 @@ const server=http.createServer(async(req,res)=>{
       if(r.phase==='end'||r.players.size>=100)fail('지금은 입장할 수 없어요.');
       const used=new Set([...r.players.values()].map(p=>p.name));
       const names=colors.flatMap(c=>animals.map(a=>c+a)).filter(n=>!used.has(n));
-      const id=token();r.players.set(id,{name:names[randomInt(names.length)],science:0,luck:0,log:{}});
+      const id=token();r.players.set(id,{name:names[randomInt(names.length)],science:0,life:0,log:{}});
       broadcast(r);return send(200,{room,key:id});
     }
     if(key!==r.host && !r.players.has(key))fail('다시 입장해 주세요.',403);
@@ -95,8 +96,8 @@ const server=http.createServer(async(req,res)=>{
       const p=r.players.get(key), q=rounds[r.index];
       if(!p||r.phase!=='question'||round!==r.index+1||!Number.isInteger(choice)||!q.options[choice])fail('이미 마감된 선택이에요.');
       if(!p.log[r.index]){
-        const points=q.luck?randomInt(1,13):choice===q.answer?r.roundPoints:0;
-        p.log[r.index]={choice,points};p[q.luck?'luck':'science']+=points;
+        const points=q.pick?r.optionPoints[choice]:choice===q.answer?r.roundPoints:0;
+        p.log[r.index]={choice,points};p[q.pick?'life':'science']+=points;
       }
     }else{
       if(key!==r.host)fail('선생님만 진행할 수 있어요.',403);
@@ -104,7 +105,11 @@ const server=http.createServer(async(req,res)=>{
       if(round!==r.index+1)fail('화면이 바뀌었어요.');
       if(action==='next' && ['lobby','result'].includes(r.phase) && r.players.size && r.index+1<rounds.length){
         r.index++;
-        r.roundPoints=rounds[r.index].luck?null:randomInt(6,16);
+        const q=rounds[r.index];
+        // Every score is a multiple of 50. Science: 100–300 for the right answer.
+        // Life choices: each option draws a different value from 50–250.
+        r.roundPoints=q.pick?null:randomInt(2,7)*50;
+        r.optionPoints=q.pick?shuffle([50,100,150,200,250]).slice(0,q.options.length):null;
         r.phase='question';
       }
       else if(action==='reveal' && r.phase==='question')r.phase='result';
