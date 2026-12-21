@@ -8,11 +8,12 @@ async function api(action,extra={}){
   const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...session,action,...extra})});
   const data=await res.json();if(!res.ok)throw Object.assign(new Error(data.error),{status:res.status});return data;
 }
-function home(){
+function home(invite){
   stream?.close();stream=null;session=null;s=null;lastEffect='';history.replaceState(null,'',location.pathname);
   document.querySelector('dialog')?.remove();
   meta.textContent='3학년 과학 · 소리의 성질';
   app.innerHTML='<section class="sheet home"><div><div class="counter"><span class="stamp">💌</span><b>소리마을에서 온 편지</b></div><h1>조용한 하루의<br>인생게임</h1><p>학교에서 집까지, 소음을 줄이는 선택을 해요. 행운 봉투에는 몇 점이 숨어 있을까요?</p></div><form class="entry" id="entry"><label for="roomcode">우리 반 입장 코드</label><input id="roomcode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="숫자 6자리" autocomplete="off"><button type="submit">학생으로 입장</button><p class="tiny">게임용 동물 별명을 뽑아 드려요.</p><button type="button" class="light" data-act="create">교사 · 새 방 만들기</button></form></section>';
+  if(/^\d{6}$/.test(invite))el('roomcode').value=invite;
 }
 function connect(id){
   stream?.close();session=id;history.replaceState(null,'','#'+id.room+'.'+id.key);
@@ -47,7 +48,7 @@ function render(){
   let out='';
   if(p==='lobby'){
     out='<div class="counter"><span class="stamp">📮</span><b>등교 전 · 대기실</b></div><h2>'+(t?'우리 반 우체국이 열렸어요':s.name+' 님, 반가워요!')+'</h2>';
-    if(t)out+='<p class="note">학생들은 같은 게임 주소에서 이 코드를 입력해요.</p><div class="code">'+session.room+'</div><p class="tiny">접속 주소　'+(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'실행 창에 표시된 교사용 PC의 네트워크 주소':location.origin)+'</p>';
+    if(t)out+='<div class="invite"><button class="qr" data-act="zoom" aria-label="학생 입장 QR 크게 보기"><img src="'+qrSource()+'" alt="학생 입장 QR 코드"></button><div><p>카메라로 찍고 <b>학생으로 입장</b>을 눌러요.</p><div class="code">'+session.room+'</div><p class="tiny">직접 입력할 때　'+(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'실행 창에 표시된 네트워크 주소':location.origin)+'</p></div></div>';
     else out+='<p class="note">선생님이 첫 편지를 열 때까지 기다려요.</p>';
     out+='<p class="tiny">과학 선택 13번 · 행운 봉투 4개 · 맞히면 10점</p><p class="tiny roster">입장 '+s.count+'명　'+(t?s.names.join(' · '):'')+'</p>';
     if(t)out+='<div class="actions">'+btn('첫 문제 공개','next',false,!s.count)+btn('방 삭제','close',true)+'</div>';
@@ -80,10 +81,14 @@ async function run(action,extra={}){
   }catch(e){notice(e.message);}finally{busy=false;}
 }
 document.addEventListener('submit',e=>{if(e.target.id==='entry'){e.preventDefault();run('join',{room:el('roomcode').value.trim()});}});
+function qrSource(){
+  return '/join-qr.svg?room='+session.room+'&amp;secure='+(location.protocol==='https:'?'1':'0');
+}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.hasAttribute('data-choice'))return run('answer',{round:s.round,choice:Number(b.dataset.choice)});
   const a=b.dataset.act;if(!a)return;
+  if(a==='zoom')return modal('우리 반 입장 · '+session.room,'<img class="bigqr" src="'+qrSource()+'" alt="학생 입장 QR 코드">');
   if(a==='dismiss')return b.closest('dialog').close();
   if(a==='history'){
     return modal('나의 점수표 · '+s.score+'점','<p class="tiny">과학 '+s.history.filter(a=>!a.luck).reduce((n,a)=>n+a.points,0)+'점　행운 '+s.history.filter(a=>a.luck).reduce((n,a)=>n+a.points,0)+'점</p>'+(s.history.length?'<ol>'+s.history.map(a=>'<li><b>'+a.title+'　+'+a.points+'점</b><br>'+a.option+'</li>').join('')+'</ol>':'<p>첫 결과가 공개되면 여기에 기록돼요.</p>'));
@@ -98,4 +103,4 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='confirm')document.querySelector('[data-act=delete]').disabled=e.target.value!=='초기화합니다';});
 const saved=location.hash.slice(1).match(/^(\d{6})\.([a-f0-9]{48})$/);
-if(saved)connect({room:saved[1],key:saved[2]});else home();
+if(saved)connect({room:saved[1],key:saved[2]});else home(new URLSearchParams(location.search).get('room'));

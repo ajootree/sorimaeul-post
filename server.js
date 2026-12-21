@@ -4,6 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const {randomInt, randomBytes} = require('node:crypto');
 const rounds = require('./questions');
+const qrcode = require('./vendor/qrcode');
 const rooms = new Map();
 const token = () => randomBytes(24).toString('hex');
 const idleLimit = 2 * 60 * 60 * 1000;
@@ -43,6 +44,20 @@ const server=http.createServer(async(req,res)=>{
   const send=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
   try{
     const url=new URL(req.url,'http://localhost');
+    if(req.method==='GET' && url.pathname==='/join-qr.svg'){
+      const room=url.searchParams.get('room');
+      if(!rooms.has(room))fail('종료된 방이에요.',404);
+      const join=new URL((url.searchParams.get('secure')==='1'?'https://':'http://')+req.headers.host);
+      if(['localhost','127.0.0.1','[::1]'].includes(join.hostname)){
+        const lan=Object.values(os.networkInterfaces()).flat().find(n=>n && n.family==='IPv4' && !n.internal);
+        if(!lan)fail('네트워크에 연결한 뒤 다시 열어 주세요.');
+        join.hostname=lan.address;
+      }
+      join.searchParams.set('room',room);
+      const qr=qrcode(0,'M');qr.addData(join.href);qr.make();
+      res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'private, max-age=300'});
+      return res.end(qr.createSvgTag(6));
+    }
     if(req.method==='GET' && Object.hasOwn(assets,url.pathname)){
       const [file,mime]=assets[url.pathname];
       res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-cache','Referrer-Policy':'no-referrer'});
