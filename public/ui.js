@@ -50,7 +50,7 @@ function render(){
     out='<div class="counter"><span class="stamp">📮</span><b>등교 전 · 대기실</b></div><h2>'+(t?'우리 반 우체국이 열렸어요':s.name+' 님, 반가워요!')+'</h2>';
     if(t)out+='<div class="invite"><button class="qr" data-act="zoom" aria-label="학생 입장 QR 크게 보기"><img src="'+qrSource()+'" alt="학생 입장 QR 코드"></button><div><p>카메라로 찍고 <b>학생으로 입장</b>을 눌러요.</p><div class="code">'+session.room+'</div><p class="tiny">직접 입력할 때　'+(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'실행 창에 표시된 네트워크 주소':location.origin)+'</p></div></div>';
     else out+='<p class="note">선생님이 첫 편지를 열 때까지 기다려요.</p>';
-    out+='<p class="tiny">과학 선택 13번 · 행운 봉투 4개 · 맞히면 10점</p><p class="tiny roster">입장 '+s.count+'명　'+(t?s.names.join(' · '):'')+'</p>';
+    out+='<p class="tiny">편지 '+s.total+'통 · 문제마다 점수가 달라요!</p><p class="tiny roster">입장 '+s.count+'명　'+(t?s.names.join(' · '):'')+'</p>';
     if(t)out+='<div class="actions">'+btn('첫 문제 공개','next',false,!s.count)+btn('방 삭제','close',true)+'</div>';
   }else if(p==='end'){
     out=awards()+'<div class="actions">'+(t?btn('전체 점수 보기','ranking',true)+btn('방과 기록 삭제','close'):btn('내 점수표 · '+s.score+'점','history'))+'</div>';
@@ -62,7 +62,7 @@ function render(){
       else out+='<div class="resultrow"><span class="tiny">'+(s.choice===undefined?'한 가지를 골라요.':'선택을 보냈어요. 결과 편지를 기다려요.')+'</span>'+btn('내 점수표','history',true)+'</div>';
     }else{
       out+='<p class="score">'+(q.luck?'💌 행운 봉투 개봉':'🌱 '+q.options[q.answer])+'</p><p>'+q.why+'</p>';
-      if(t)out+='<p class="tiny note">선택한 친구　'+s.distribution.map((n,i)=>['①','②','③'][i]+' '+n+'명').join('　')+'</p>';
+      if(t)out+=(q.luck?'':'<p class="score">이번 정답 점수 +'+q.roundPoints+'점</p>')+'<p class="tiny note">선택한 친구　'+s.distribution.map((n,i)=>['①','②','③'][i]+' '+n+'명').join('　')+'</p>';
       else out+='<p class="note">'+(s.points===undefined?'이번에는 선택을 쉬었어요.':(s.points===0?'💧 다시 생각해 봐요':'🎉 '+(q.luck?'행운':'과학')+' +'+s.points+'점')+'　·　내 선택　'+q.options[s.choice])+'</p>';
       out+='<p class="talk">💬 '+q.talk+'</p><div class="actions">'+(t?((s.round<s.total?btn('다음 편지 공개','next'):'')+btn('시상식 열기','end',s.round<s.total)):btn('내 점수표 · '+s.score+'점','history',true))+'</div>';
     }

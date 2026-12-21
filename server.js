@@ -17,7 +17,7 @@ function state(r, key){
   const q = rounds[r.index];
   const shown = ['result','end'].includes(r.phase);
   const current = q && {scene:q.scene,icon:q.icon,title:q.title,prompt:q.prompt,options:q.options,luck:!!q.luck,
-    ...(shown && {answer:q.answer,why:q.why,talk:q.talk})};
+    ...(shown && {answer:q.answer,why:q.why,talk:q.talk,roundPoints:r.roundPoints})};
   const players = [...r.players.values()];
   const record = me?.log[r.index];
   const history = me && Object.entries(me.log).filter(([i])=>shown || Number(i)<r.index).map(([i,a])=>({title:rounds[i].title,option:rounds[i].options[a.choice],points:a.points,luck:!!rounds[i].luck}));
@@ -95,14 +95,18 @@ const server=http.createServer(async(req,res)=>{
       const p=r.players.get(key), q=rounds[r.index];
       if(!p||r.phase!=='question'||round!==r.index+1||!Number.isInteger(choice)||!q.options[choice])fail('이미 마감된 선택이에요.');
       if(!p.log[r.index]){
-        const points=q.luck?[2,5,8][randomInt(3)]:choice===q.answer?10:0;
+        const points=q.luck?randomInt(1,13):choice===q.answer?r.roundPoints:0;
         p.log[r.index]={choice,points};p[q.luck?'luck':'science']+=points;
       }
     }else{
       if(key!==r.host)fail('선생님만 진행할 수 있어요.',403);
       if(action==='close'){closeRoom(room,r);return send(200,{});}
       if(round!==r.index+1)fail('화면이 바뀌었어요.');
-      if(action==='next' && ['lobby','result'].includes(r.phase) && r.players.size && r.index+1<rounds.length){r.index++;r.phase='question';}
+      if(action==='next' && ['lobby','result'].includes(r.phase) && r.players.size && r.index+1<rounds.length){
+        r.index++;
+        r.roundPoints=rounds[r.index].luck?null:randomInt(6,16);
+        r.phase='question';
+      }
       else if(action==='reveal' && r.phase==='question')r.phase='result';
       else if(action==='end' && r.phase==='result')r.phase='end';
       else fail('지금은 이 단계를 열 수 없어요.');
