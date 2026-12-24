@@ -24,8 +24,15 @@ function state(r, key){
   const history = me && Object.entries(me.log).filter(([i])=>shown || Number(i)<r.index).map(([i,a])=>({title:rounds[i].title,option:rounds[i].options[a.choice],points:a.points,pick:!!rounds[i].pick,story:rounds[i].stories?.[a.choice]}));
   return {teacher,phase:r.phase,round:r.index+1,total:rounds.length,current,count:players.length,submitted:players.filter(p=>p.log[r.index]).length,
     ...(me && {name:me.name,choice:record?.choice,points:shown?record?.points:undefined,history,score:history.reduce((s,a)=>s+a.points,0)}),
-    ...(teacher && {names:players.map(p=>p.name),distribution:q?.options.map((_,i)=>players.filter(p=>p.log[r.index]?.choice===i).length)}),
+    ...(teacher && {names:players.map(p=>p.name),online:players.filter(p=>isOnline(r,p.key)).length,
+      roster:players.map(p=>({pid:p.pid,name:p.name,online:isOnline(r,p.key),done:!!p.log[r.index],score:p.science+p.life})),
+      distribution:q?.options.map((_,i)=>players.filter(p=>p.log[r.index]?.choice===i).length)}),
     ...(r.phase==='end' && {awards:players.map(p=>({name:p.name,science:p.science,life:p.life,total:p.science+p.life})).sort((a,b)=>b.total-a.total)})};
+}
+function isOnline(r,key){for(const k of r.streams.values())if(k===key)return true;return false;}
+function dropPlayer(r,key,event){
+  for(const [res,k] of r.streams)if(k===key){res.end('event: '+event+'\ndata: {}\n\n');r.streams.delete(res);}
+  r.players.delete(key);
 }
 function broadcast(r, participant){
   for(const [res,key] of r.streams){
@@ -70,12 +77,13 @@ const server=http.createServer(async(req,res)=>{
       if(!r || !(key===r.host || r.players.has(key)))fail('종료된 방이에요.',404);
       res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','X-Accel-Buffering':'no'});
       r.streams.set(res,key);res.write('data: '+JSON.stringify(state(r,key))+'\n\n');
-      res.on('close',()=>r.streams.delete(res));return;
+      if(key!==r.host)broadcast(r,key);
+      res.on('close',()=>{if(r.streams.delete(res) && key!==r.host && rooms.get(url.searchParams.get('room'))===r)broadcast(r,key);});return;
     }
     if(req.method!=='POST'||url.pathname!=='/api')fail('지원하지 않는 요청이에요.',405);
     if(req.headers.origin && new URL(req.headers.origin).host!==req.headers.host)fail('접속 주소를 확인하세요.',403);
     let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)fail('요청이 너무 길어요.');}
-    const {action,room,key,round,choice}=JSON.parse(body);
+    const {action,room,key,round,choice,pid}=JSON.parse(body);
     if(action==='create'){
       if(rooms.size>=300)fail('방이 가득 찼어요. 잠시 뒤 다시 시도해요.');
       let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
@@ -87,11 +95,15 @@ const server=http.createServer(async(req,res)=>{
       if(r.phase==='end'||r.players.size>=100)fail('지금은 입장할 수 없어요.');
       const used=new Set([...r.players.values()].map(p=>p.name));
       const names=colors.flatMap(c=>animals.map(a=>c+a)).filter(n=>!used.has(n));
-      const id=token();r.players.set(id,{name:names[randomInt(names.length)],science:0,life:0,log:{}});
+      const id=token();r.players.set(id,{key:id,pid:randomBytes(6).toString('hex'),name:names[randomInt(names.length)],science:0,life:0,log:{}});
       broadcast(r);return send(200,{room,key:id});
     }
     if(key!==r.host && !r.players.has(key))fail('다시 입장해 주세요.',403);
     if(action==='state')return send(200,state(r,key));
+    if(action==='leave'){
+      if(!r.players.has(key))fail('선생님 화면에서는 방 삭제를 이용해요.');
+      dropPlayer(r,key,'left');r.active=Date.now();broadcast(r);return send(200,{});
+    }
     if(action==='answer'){
       const p=r.players.get(key), q=rounds[r.index];
       if(!p||r.phase!=='question'||round!==r.index+1||!Number.isInteger(choice)||!q.options[choice])fail('이미 마감된 선택이에요.');
@@ -102,6 +114,11 @@ const server=http.createServer(async(req,res)=>{
     }else{
       if(key!==r.host)fail('선생님만 진행할 수 있어요.',403);
       if(action==='close'){closeRoom(room,r);return send(200,{});}
+      if(action==='kick'){
+        const p=[...r.players.values()].find(p=>p.pid===pid);
+        if(!p)fail('이미 나간 학생이에요.');
+        dropPlayer(r,p.key,'kicked');r.active=Date.now();broadcast(r);return send(200,{});
+      }
       if(round!==r.index+1)fail('화면이 바뀌었어요.');
       if(action==='next' && ['lobby','result'].includes(r.phase) && r.players.size && r.index+1<rounds.length){
         r.index++;
